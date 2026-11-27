@@ -11,10 +11,28 @@ Created on Dec 11, 2017
 @author: jrm
 """
 from enaml.core.api import Conditional
-from enaml.widgets.api import Container, Form, Label, ObjectCombo, SpinBox, MultilineField, CheckBox
+from enaml.layout.api import align, hbox, spacer
+from enaml.stdlib.message_box import information
+from enaml.widgets.api import Container, Form, Label, ObjectCombo, SpinBox, MultilineField, CheckBox, PushButton
 from enamlx.widgets.api import DoubleSpinBox
 from enaml.qt.QtWidgets import QApplication
 from .gcode import GCodeConfig
+
+STREAM_HELP = """\
+Off: each command is sent on its own, with pauses between them estimated \
+from the speed setting. Over Bluetooth every write takes about 60 ms \
+whatever its size, so curves made of short steps stutter.
+
+On: commands are packed into full writes and each is sent as soon as the \
+last is acknowledged, the way Silhouette Studio sends a job. The machine \
+holds the job and runs it at its own pace, even if it is paused part way. \
+At the end Inkcut waits until the machine has finished cutting before it \
+disconnects.
+
+Jogging always sends each move at once. Printer connections never stream.
+
+Only for machines known to hold a whole job and to answer state queries, \
+like the Silhouette Cameo 4. Older machines may need the pauses."""
 
 enamldef DMPLConfigView(Container):
     attr model
@@ -108,4 +126,19 @@ enamldef GPGLConfigView(Container):
     CheckBox:
         text = QApplication.translate("protocols", "Append ETX terminator")
         checked := model.append_etx
-        tool_tip = QApplication.translate("protocols", "End each command with ETX (0x03). Silhouette machines do not run a command until it is terminated.")
+        tool_tip = QApplication.translate("protocols", "End each command with ETX (0x03) instead of starting it with one, as Silhouette Studio does. Silhouette machines do not run a command until it is terminated. The before and after job and connection commands then take one command per line.")
+    Container:
+        padding = 0
+        constraints = [hbox(cb_stream, btn_stream_help, spacer),
+                       align('v_center', cb_stream, btn_stream_help)]
+        CheckBox: cb_stream:
+            text = QApplication.translate("protocols", "Stream jobs")
+            checked := model.stream
+            tool_tip = QApplication.translate("protocols", "Send jobs as fast as the machine takes them, as Silhouette Studio does")
+        PushButton: btn_stream_help:
+            text = "?"
+            constraints = [width == 24]
+            tool_tip = QApplication.translate("protocols", "What does this do?")
+            clicked :: information(
+                self, QApplication.translate("protocols", "Stream jobs"),
+                QApplication.translate("protocols", STREAM_HELP))

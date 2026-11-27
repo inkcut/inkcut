@@ -28,6 +28,11 @@ enamldef Cameo4Driver(DeviceDriver):
       'swap_xy': True,
       'mirror_x': True,
       'mirror_y': True,
+      #: The setup Silhouette Studio sends a Cameo 4 Plus, without its
+      #: media commands (TG cutting mat, \ and Z cutting area) and its
+      #: return to the start (M0,0). One command per line.
+      'commands_before': 'FN0\nTB50,0\nJ1\nTJ3\nFC18,1,1\nFE0,1\nFF1,1,1',
+      'commands_after': 'L0\n\\0,0\nJ1\nFN0\nTB50,0',
       'connection': {
         'ble': {
           'service_uuid': 'e2088282-4fde-42f9-bb22-6ec3c7ed8f91',
@@ -40,6 +45,7 @@ enamldef Cameo4Driver(DeviceDriver):
       'protocol': {
         'gpgl': {
           'append_etx': True,
+          'stream': True,
         }
       }
     }
