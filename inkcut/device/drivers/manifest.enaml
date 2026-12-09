@@ -63,6 +63,13 @@ enamldef DriversManifest(PluginManifest):
 
         DeviceDriver:
             manufacturer = 'Roland'
+            model = 'CAMM-1 GR-640'
+            width = '64in'
+            protocols = ['hpgl']
+            connections = ['parallel']
+
+        DeviceDriver:
+            manufacturer = 'Roland'
             model = 'Stika SV-15'
             width = '15in'
             protocols = ['hpgl']
