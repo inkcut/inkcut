@@ -32,6 +32,7 @@ jobs:
       - name: Linux deps
         if: contains(matrix.os, 'ubuntu')
         run: |
+          sudo apt update -qq
           sudo apt install -qq libcups2-dev
           sudo apt install -qq libegl1
       - name: Early python deps
