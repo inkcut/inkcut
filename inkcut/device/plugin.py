@@ -158,6 +158,37 @@ class DeviceProtocol(Model):
         """
         raise NotImplementedError
 
+    async def start_job(self):
+        """ Called at the start of each job, after the before job commands
+        and before force and speed are set.
+
+        Use this for setup that belongs to a job rather than a connection,
+        since a connection is also made for jogging.
+
+        """
+
+    async def end_job(self):
+        """ Called at the end of each job, after the after job commands.
+        A protocol that streams should return once the device has run
+        everything it was sent.
+
+        """
+
+    async def send_commands(self, text):
+        """ Send commands the user typed in the device settings (before
+        and after job, connect and disconnect).
+
+        """
+        await self.write(text)
+
+    def streams_job(self):
+        """ Whether the protocol sends a job as fast as the device takes it,
+        and so without the delays between commands that otherwise keep the
+        device's buffer from overflowing.
+
+        """
+        return False
+
     async def set_pen(self, p):
         """ Set the pen or tool that should be used.
 
@@ -627,7 +658,7 @@ class Device(Model):
         await self.connection.connect()
         cmd = self.config.commands_connect
         if cmd:
-            await self.connection.write(cmd)
+            await self.connection.protocol.send_commands(cmd)
 
     async def move(self, position, absolute=True):
         """ Move to the given position. By default this delegates handling
@@ -679,7 +710,7 @@ class Device(Model):
             return
         cmd = self.config.commands_disconnect
         if cmd:
-            await self.connection.write(cmd)
+            await self.connection.protocol.send_commands(cmd)
         await self.connection.disconnect()
 
     async def submit(self, job: Job, test=False):
@@ -740,7 +771,8 @@ class Device(Model):
                 #: Rate px/ms
                 if config.custom_rate >= 0:
                     rate = config.custom_rate
-                elif self.connection.always_spools or config.spooled:
+                elif (self.connection.always_spools or config.spooled
+                      or self.connection.protocol.streams_job()):
                     rate = 0
                 elif config.interpolate:
                     if config.step_time > 0:
@@ -805,7 +837,9 @@ class Device(Model):
 
                         #: Write startup command
                         if cmds := config.commands_before:
-                            await connection.write(cmds)
+                            await protocol.send_commands(cmds)
+
+                        await protocol.start_job()
 
                         self.status = "Working..."
 
@@ -869,7 +903,9 @@ class Device(Model):
 
                         #: Write finalize command
                         if cmds := config.commands_after:
-                            await connection.write(cmds)
+                            await protocol.send_commands(cmds)
+
+                        await protocol.end_job()
 
                         #: Update stats
                         info.ended = datetime.now()
@@ -933,6 +969,7 @@ class Device(Model):
 
         # Determine if interpolation should be used
         skip_interpolation = (self.connection.always_spools or config.spooled
+                              or self.connection.protocol.streams_job()
                               or not config.interpolate)
 
         # speed = distance/seconds
@@ -1089,6 +1126,7 @@ class DevicePlugin(Plugin):
             from .transports.printer.manifest import PrinterManifest
             from .transports.disk.manifest import FileManifest
             from .transports.parallelport.manifest import ParallelManifest
+            from .transports.ble.manifest import BLEManifest
             from inkcut.device.protocols.manifest import ProtocolManifest
             from inkcut.device.drivers.manifest import DriversManifest
             from inkcut.device.filters.manifest import FiltersManifest
@@ -1099,6 +1137,7 @@ class DevicePlugin(Plugin):
             plugins.append(PrinterManifest)
             plugins.append(FileManifest)
             plugins.append(ParallelManifest)
+            plugins.append(BLEManifest)
             plugins.append(ProtocolManifest)
             plugins.append(DriversManifest)
             plugins.append(FiltersManifest)
