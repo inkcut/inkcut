@@ -39,3 +39,34 @@ def test_svg_select_group(ids, paths):
     assert not selected.isEmpty()
     assert selected.elementCount() == expected.elementCount()
     assert selected.boundingRect() == expected.boundingRect()
+
+
+def subpaths(path):
+    """ The points of each subpath of a QPainterPath """
+    result = []
+    for i in range(path.elementCount()):
+        e = path.elementAt(i)
+        if e.isMoveTo():
+            result.append([])
+        result[-1].append((round(e.x, 6), round(e.y, 6)))
+    return result
+
+
+@pytest.mark.parametrize('fill, closed', [
+    (None, True),  # Filled from the svg element
+    ('style="fill:#000"', True),
+    ('fill="none"', False),
+    ('style="fill:none"', False),
+    ('fill="none" style="fill:red"', True),  # Style wins
+])
+def test_svg_open_filled_path(tmp_path, fill, closed):
+    """ A fill closes an open subpath, so its outline must be cut closed
+    """
+    svg = open('tests/data/open-filled-path.svg').read()
+    if fill:
+        svg = svg.replace('<path id="stem"', '<path id="stem" ' + fill)
+    f = tmp_path / 'stem.svg'
+    f.write_text(svg)
+    stem = subpaths(QtSvgDoc(str(f), ids=['stem']))
+    assert len(stem) == 1
+    assert (stem[0][0] == stem[0][-1]) == closed
