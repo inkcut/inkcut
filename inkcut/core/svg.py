@@ -396,8 +396,14 @@ class QtSvgPath(QtSvgItem):
         if not d:
             return
 
+        #: A fill paints an open subpath as if it were closed, so the
+        #: outline of a filled shape includes the closing edge
+        filled = self.isFilled(e)
+        mx = my = None
         for cmd, params in self.parsePath(d):
             if cmd == 'M':
+                if filled:
+                    self.closeOpenSubpath(mx, my)
                 self.moveTo(*params)
                 mx, my = params[0], params[1]
             elif cmd == 'C':
@@ -414,6 +420,40 @@ class QtSvgPath(QtSvgItem):
 
             elif cmd == 'Z':
                 self.lineTo(mx, my)  # not self.closeSubpath() as arc() may have internal moveTo calls
+        if filled:
+            self.closeOpenSubpath(mx, my)
+
+    def closeOpenSubpath(self, mx, my):
+        """ Close the subpath started at mx, my, unless it already ends
+        there. Done with a line rather than closeSubpath() as arc() may
+        have internal moveTo calls.
+
+        """
+        if mx is None:
+            return
+        p = self.currentPosition()
+        if (p.x(), p.y()) != (mx, my):
+            self.lineTo(mx, my)
+
+    @staticmethod
+    def isFilled(e):
+        """ Whether the element is filled. Its fill is inherited from its
+        ancestors if not set, and is black if set nowhere (per the SVG
+        spec), so only fill none leaves it unfilled.
+
+        """
+        while e is not None:
+            fill = None
+            for item in e.attrib.get('style', '').split(';'):
+                k, _, v = item.partition(':')
+                if k.strip().lower() == 'fill':
+                    fill = v
+            if fill is None:
+                fill = e.attrib.get('fill')
+            if fill is not None and fill.strip().lower() != 'inherit':
+                return fill.strip().lower() != 'none'
+            e = e.getparent()
+        return True
 
     def pathLexer(self, d):
         """
