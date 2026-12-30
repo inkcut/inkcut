@@ -848,14 +848,16 @@ class QtSvgDoc(QtSvgG):
                 if dpi_detected:
                     dpi = dpi_detected
 
-            xunit = QtSvgItem.getUnit(e.attrib.get("width", None))
+            # px is the unit used when none is given, so "512px" and "512"
+            # are the same size.
+            width = e.attrib.get("width", None)
             xscale = 1.0
-            if not xunit:
+            if QtSvgItem.getUnit(width) in (None, "px"):
                 xscale = INKCUT_DPI / dpi
 
-            yunit = QtSvgItem.getUnit(e.attrib.get("height", None))
+            height = e.attrib.get("height", None)
             yscale = 1.0
-            if not yunit:
+            if QtSvgItem.getUnit(height) in (None, "px"):
                 yscale = INKCUT_DPI / dpi
 
             # I think perhaps we need to keep this one
@@ -874,12 +876,13 @@ class QtSvgDoc(QtSvgG):
                                                       re.split("[ ,]+",
                                                                viewBox))
 
-                outerWidth, outerHeight = map(self.parseUnit,
-                                              (e.attrib.get('width', None),
-                                               e.attrib.get('height', None)))
-                if outerWidth is not None and outerHeight is not None:
-                    xscale = xscale * outerWidth / innerWidth
-                    yscale = yscale * outerHeight / innerHeight
+                # A percentage is relative to the page showing the image, so
+                # it is not a size (eg Affinity exports width="100%"). Use the
+                # size of the viewBox, the same as when it is not given.
+                if not any(v is None or v.strip().endswith("%")
+                           for v in (width, height)):
+                    xscale = xscale * self.parseUnit(width) / innerWidth
+                    yscale = yscale * self.parseUnit(height) / innerHeight
 
             # First, translate the origin if the viewbox gives us one.
             t.translate(-x*xscale, -y*yscale)
