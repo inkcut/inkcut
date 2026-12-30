@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- A letter i whose stem is an open path (no closing z), filled from the
+     svg element. Browsers and Inkscape fill it as if it were closed, so the
+     top of the stem should be cut. The dot is a closed circle. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="40mm" height="100mm"
+     viewBox="0 0 40 100" fill="#5382a1">
+  <circle id="dot" cx="20" cy="12" r="7"/>
+  <path id="stem" d="M5 30v8h9v52h12v-60"/>
+</svg>
